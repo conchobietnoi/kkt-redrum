@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         redrum · mặc áo cho Google AI Studio
 // @namespace    redrum
-// @version      2.7
+// @version      2.8
 // @description  Giao diện kiểu KakaoTalk và hộp thư điện thoại ngay trong Google AI Studio. Không gửi dữ liệu đi đâu, mọi thứ lưu trên máy bạn.
 // @author       redrum
 // @match        https://aistudio.google.com/*
@@ -218,15 +218,16 @@ function owner() {
   const senders = f => [...new Set(f.l.map(x => x[0]).filter(Boolean))], all = Object.values(c.turns).flatMap(v => v.f || []).filter(f => !f.g);
   /* người thật (không phải tên nhóm): từng có khung riêng chỉ mình họ với user nói */
   const person = n => c.extra.some(x => same(x, n)) || all.some(f => same(f.n, n) && senders(f).every(w => same(w, n) || isUser(w)));
-  const third = n => !isUser(n) && !isMain(n) && person(n);
+  /* tên đã gộp thì tính là một người */
+  const R = n => c.same?.[norm(n)] || n, third = n => !isUser(n) && !isMain(R(n)) && person(R(n));
   return f => {
     const to = f.n.split(/\s*(?:→|⇒|➡️?|➜|->|=>)\s*/);
     if (to.length > 1) { if (isUser(to[1])) f = { ...f, n: to[0] }; else if (isUser(to[0])) f = { ...f, n: to[1] }; else return null }
     if (f.g) return f;
-    const host = w => same(w, f.n) || isMain(f.n) && isMain(w), by = senders(f), odd = by.filter(w => !host(w) && !isUser(w));
+    const host = w => same(R(w), R(f.n)) || isMain(R(f.n)) && isMain(R(w)), by = senders(f), odd = by.filter(w => !host(w) && !isUser(w));
     if (!odd.length) return f;
-    if (isMain(f.n)) return (c.un || []).length || odd.some(third) ? null : f;
-    return person(f.n) && odd.some(w => isMain(w) || third(w)) ? null : f;
+    if (isMain(R(f.n))) return (c.un || []).length || odd.some(third) ? null : f;
+    return person(R(f.n)) && odd.some(w => isMain(R(w)) || third(w)) ? null : f;
   };
 }
 function inbox() {
@@ -249,8 +250,8 @@ function inbox() {
     flush(k); const v = c.turns[k], T = at(k);
     if (v.me) { const b = get(v.me); b.m.push({ me: true, t: v.t, ...T }); b.at = k; Object.assign(b, T) }
     else for (const f of v.f.map(mine).filter(Boolean)) {
-      const isMe = by => by && (c.un || []).some(u => same(u, by)), host = by => same(by, f.n) || isMain(f.n) && isMain(by), by = [...new Set(f.l.map(x => x[0]).filter(Boolean))];
-      const dm = !f.g && (!by.length || isMain(f.n) || by.some(host) || by.every(isMe)), grp = !dm, b = get(f.n, grp); if (dm && c.blk?.[b.main ? 'main' : norm(b.n)]?.some(x => k >= x.from && (x.to == null || k < x.to))) continue; if (grp) b.g = true; else b.as = f.n;
+      const isMe = by => by && (c.un || []).some(u => same(u, by)), host = by => same(real(by), real(f.n)) || isMain(real(f.n)) && isMain(real(by)), by = [...new Set(f.l.map(x => x[0]).filter(Boolean))];
+      const dm = !f.g && (!by.length || isMain(real(f.n)) || by.some(host) || by.every(isMe)), grp = !dm, b = get(f.n, grp); if (dm && c.blk?.[b.main ? 'main' : norm(b.n)]?.some(x => k >= x.from && (x.to == null || k < x.to))) continue; if (grp) b.g = true; else b.as = f.n;
       for (const [w, t0] of f.l) { const o = own(t0, T, f.h), t = o.t; if (MARK.test(t)) { b.m.push({ me: true, sys: true, ...o, t: '📞 ' + t.replace(/^[^\p{L}\d]+/u, '') }); b.d = o.d; b.s = o.s; continue } if (f.l.length === 1 && /^[\s(\[*]*(?:đã đọc|seen|읽음)[\s)\].*✓]*$/iu.test(t)) { for (const x of b.m) if (x.me) x.rd = true } else b.m.push(isMe(w) || dm && w && !host(w) ? { me: true, ...o } : { by: dm ? '' : w, ...o }); b.d = o.d; b.s = o.s }
       b.at = k }
   }
