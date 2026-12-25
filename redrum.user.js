@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         redrum · mặc áo cho Google AI Studio
 // @namespace    redrum
-// @version      2.5
+// @version      2.6
 // @description  Giao diện kiểu KakaoTalk và hộp thư điện thoại ngay trong Google AI Studio. Không gửi dữ liệu đi đâu, mọi thứ lưu trên máy bạn.
 // @author       redrum
 // @match        https://aistudio.google.com/*
@@ -76,6 +76,7 @@ ${wall ? `.chunk-editor-main{background:linear-gradient(${p.bg}59,${p.bg}59),${u
 .rdm-side .li{display:flex;align-items:center;gap:9px;width:100%;padding:4px 6px 4px 3px;border-radius:10px;min-height:38px}.rdm-side .li:hover{background:${p.soft}}.rdm-side .li b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.rdm-side .li.s b{font-weight:500}
 .rdm-side .mi{width:30px;height:36px;display:grid;place-items:center;border-radius:9px;flex:none}.rdm-side .mi:hover{background:${p.soft}}.rdm-side .a{width:36px;height:36px;border-radius:14px;flex:none;background:${p.dark ? '#4A4E5C' : `color-mix(in srgb,${p.bg} 62%,#3C4654)`} center/cover;color:#fff;display:grid;place-items:center;font-weight:700}.rdm-side .s .a{width:26px;height:26px;border-radius:10px;font-size:12px}.rdm-side .c{background:#D93F0B;color:#fff;font:700 11px/18px system-ui;min-width:18px;border-radius:9px;text-align:center;padding:0 5px}.rdm-side .h{font-size:11.5px;letter-spacing:.04em;color:${p.tv};padding:4px 6px 0}
 .rdm-chip{border:0;cursor:pointer;height:32px;padding:0 13px;border-radius:16px;background:${p.soft};color:${p.tx};font:500 13px/32px Inter,system-ui;white-space:nowrap;flex:none}.rdm-chip:focus-visible{outline:2px solid ${p.ac}}
+@media(max-width:700px){.rdm-chip{display:none!important}}
 .turn-action-strip[data-wc]::after{content:attr(data-wc);font:12px/32px Inter,system-ui;color:${p.tv};margin:0 14px 0 12px;white-space:nowrap;flex:none}
 /* bong bóng */
 .chat-turn-container{font-size:${D.fs}px}
