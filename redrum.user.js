@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         redrum · mặc áo cho Google AI Studio
 // @namespace    redrum
-// @version      2.6
+// @version      2.7
 // @description  Giao diện kiểu KakaoTalk và hộp thư điện thoại ngay trong Google AI Studio. Không gửi dữ liệu đi đâu, mọi thứ lưu trên máy bạn.
 // @author       redrum
 // @match        https://aistudio.google.com/*
@@ -117,6 +117,18 @@ const same = (a, b) => { a = norm(a); b = norm(b); return !!a && !!b && (a === b
 const MARK = /^[^\p{L}\d]*(đã bắt máy|đã nghe máy|không bắt máy|không nghe máy|từ chối cuộc gọi|đã cúp máy|đang gọi(?: tới| đến| video)*|cuộc gọi đến|cuộc gọi nhỡ)[^\p{L}\d]*$/iu;
 const HEAD = /^[^\p{L}\d]*(?:KakaoTalk|KKT|SMS|Tin nhắn)[^\p{L}\d@\[]+(.+)$/iu;
 const SENT = /^📱\s*\[KakaoTalk → (.+)\]\s*\n?([\s\S]*?)(?:\n\(rep bằng khung[\s\S]*)?$/;
+/* dải mốc thời gian đầu lượt: creator ghi sao giữ y vậy */
+function header(h) {
+  const out = [];
+  for (const raw of h.split('\n')) {
+    const x = raw.trim(); if (!x || /^(content_copy|download|code|expand_less|expand_more|more_vert|edit|copy code)$/i.test(x)) continue;
+    if (/^[-—–_=─━═*~]{3,}$/.test(x) || x.length > 100 || /KakaoTalk|KKT|^\W*SMS/i.test(x)) break;
+    const mark = /^[^\p{L}\d\s"“'‘*(\[]/u.test(x), when = /(?:^|\D)(?:[01]?\d|2[0-3])[:h][0-5]\d(?!\d)|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}/.test(x), label = /^[\p{L} ]{2,18}:\s*\S/u.test(x);
+    if (!(mark || when || label)) break;
+    out.push(x); if (out.length === 6) break;
+  }
+  return out.some(x => /\d[:h]\d\d|\d{1,2}[\/.-]\d{1,2}/.test(x)) ? out.join('\n') : '';
+}
 function frames(turn) {
   const out = [];
   for (const q of turn.querySelectorAll('blockquote')) {
@@ -173,7 +185,11 @@ function scan() {
         for (const n of [n0, n0 - 1, n0 - 2, n0 + 1, n0 - 3, n0 - 4]) if (z < 0 || new Date(n, x[2] - 1, x[1]).getDay() === z) return [0, x[1], x[2], String(n)]; return null })();
       const w = [d ? d[3] + '-' + d[2].padStart(2, 0) + '-' + d[1].padStart(2, 0) : '', s ? s[1].padStart(2, 0) + ':' + s[2] : '']; c.tm ||= {};
       if (s) { const ln = h.split('\n').find(x => x.includes(s[0].trim())) || '', pt = ln.split(/\s+[—–·|]\s+/), ix = pt.findIndex(x => /\d:\d\d/.test(x)), we = pt.slice(ix + 1).filter(x => !/📍|\d{1,2}\/\d/.test(x)).join(' · ').trim().slice(0, 40), pl = (h.match(/(?:Hiện trường|Địa điểm|Bối cảnh|Location)\s*:\s*([^\n]+)/i)?.[1] || pt.find(x => x.includes('📍'))?.replace('📍', '') || '').trim().slice(0, 70); w.push(we, pl) }
-      if ((w[0] || w[1]) ? JSON.stringify(c.tm[i]) !== JSON.stringify(w) : c.tm[i]) { if (w[0] || w[1]) c.tm[i] = w; else delete c.tm[i]; ch = true }
+      /* thời tiết, nơi chốn ghi ở dòng riêng cũng đọc được */
+      const wl = h.match(/^\s*(?:[☀☁⛅⛈🌤-🌩🌧🌨❄🌙🌫🌈🌬]\uFE0F?|Thời tiết\s*:)\s*([^\n]{2,})/mu), p2 = h.match(/^\s*📍\s*([^\n]{2,})/mu);
+      if (wl && !w[2]) w[2] = wl[1].trim().slice(0, 60); if (p2 && !w[3]) w[3] = p2[1].trim().slice(0, 70);
+      const hd = header(h); if (hd) w[4] = hd;
+      if (w.some(Boolean) ? JSON.stringify(c.tm[i]) !== JSON.stringify(w) : c.tm[i]) { if (w.some(Boolean)) c.tm[i] = w; else delete c.tm[i]; ch = true }
     }
     const a = JSON.stringify(v), b = JSON.stringify(c.turns[i] ?? null);
     if (a !== b) { if (v) c.turns[i] = v; else delete c.turns[i]; ch = true }
@@ -568,10 +584,10 @@ let sideSig = '';
 function side() {
   const nav = document.querySelector('.nav-content'), hd = nav?.querySelector('.navbar-header'), old = nav?.querySelector('.rdm-side:not(.rdm-list)'), old2 = nav?.querySelector('.rdm-list'), c = chat();
   if (!nav || !hd || !D.on || !D.side || nav.offsetWidth < 150 || !pid() || pid() === 'new_chat' || !c.name) { old?.remove(); old2?.remove(); sideSig = ''; return }
-  const L = inbox(), k = Object.keys(c.tm || {}).map(Number).sort((a, b) => a - b), last = f => { for (let i = k.length; i--;) if (c.tm[k[i]][f]) return c.tm[k[i]][f]; return '' }, pl = last(3), tw = [last(1), last(2)].filter(Boolean).join(' · '), cv = pica('cover'), T = L.filter(b => !b.main).slice(0, 4), m = L.find(b => b.main);
-  const sig = JSON.stringify([D.mini, pid(), pl, tw, picRaw('cover'), picRaw('main'), !!cv, D.pal, m.show, m.un, T.map(b => [b.show, b.un, picRaw(chatKey(b)), blocked(b)])]); if (old && (old2 || !T.length) && sig === sideSig) return; sideSig = sig;
+  const L = inbox(), k = Object.keys(c.tm || {}).map(Number).sort((a, b) => a - b), last = f => { for (let i = k.length; i--;) if (c.tm[k[i]][f]) return c.tm[k[i]][f]; return '' }, pl = last(3), tw = [last(1), last(2)].filter(Boolean).join(' · '), dy = last(0) ? '🗓 ' + ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][new Date(last(0) + 'T12:00:00').getDay()] + ', ' + last(0).split('-').reverse().join('/') : '', cv = pica('cover'), T = L.filter(b => !b.main).slice(0, 4), m = L.find(b => b.main);
+  const sig = JSON.stringify([D.mini, pid(), last(4), pl, tw, dy, picRaw('cover'), picRaw('main'), !!cv, D.pal, m.show, m.un, T.map(b => [b.show, b.un, picRaw(chatKey(b)), blocked(b)])]); if (old && (old2 || !T.length) && sig === sideSig) return; sideSig = sig;
   const a = b => { const v = pica(chatKey(b)); return el('span', { class: 'a', style: v ? 'background-image:' + url(v) : '' }, v ? '' : b.g ? '👥' : (b.show[0] || '?').toUpperCase()) }, go = b => () => { ui.open = true; ui.tab = 'chats'; openChat(b.k) };
-  const n = el('div', { class: 'rdm-side' }, pl && el('div', { class: 'pl' }, '📍 ' + pl), tw && el('div', { class: 'tw' }, tw),
+  const n = el('div', { class: 'rdm-side' }, last(4) ? el('div', { class: 'tw', style: 'white-space:pre-line' }, last(4)) : [pl && el('div', { class: 'pl' }, '📍 ' + pl), dy && el('div', { class: 'tw' }, dy), tw && el('div', { class: 'tw' }, tw)],
     !D.mini && el('button', { class: 'cv' + (cv ? '' : ' no'), style: cv ? 'background-image:' + url(cv) : '', title: 'Bấm để đổi ảnh lớn', 'aria-label': 'Đổi ảnh lớn', onclick: () => setPic('cover') }, cv ? el('i', {}, svg(I.brush, 15)) : '＋ Ảnh ' + m.show),
     el('div', { style: 'display:flex;align-items:center' }, el('button', { class: 'li', onclick: go(m) }, a(m), el('b', {}, m.show), m.un > 0 && el('span', { class: 'c' }, m.un)), el('button', { class: 'mi', 'aria-label': D.mini ? 'Mở ảnh lớn' : 'Thu gọn ảnh lớn', title: D.mini ? 'Mở ảnh lớn' : 'Thu gọn ảnh lớn', onclick: () => { D.mini = !D.mini; save(); side() } }, svg(D.mini ? J.down : 'M6 15l6-6 6 6', 16))));
   const n2 = T.length ? el('div', { class: 'rdm-side rdm-list' }, el('div', { class: 'h' }, 'TIN NHẮN'), T.map(b => el('button', { class: 'li s', onclick: go(b) }, a(b), el('b', {}, (blocked(b) ? '🚫 ' : '') + b.show), b.un > 0 && el('span', { class: 'c' }, b.un)))) : null;
