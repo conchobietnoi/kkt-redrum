@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         redrum · mặc áo cho Google AI Studio
 // @namespace    redrum
-// @version      2.4
+// @version      2.5
 // @description  Giao diện kiểu KakaoTalk và hộp thư điện thoại ngay trong Google AI Studio. Không gửi dữ liệu đi đâu, mọi thứ lưu trên máy bạn.
 // @author       redrum
 // @match        https://aistudio.google.com/*
@@ -195,10 +195,25 @@ function learnNames() {
 }
 const isMain = n => { const c = chat(), k = norm(n); if (c.split?.includes(k)) return false; return same(n, mainName()) || [...titleNames(), ...(c.names || [])].some(x => same(x, n)) || (c.also || []).includes(k) };
 /* gom thành hộp thư */
+/* điện thoại là của {{user}}: khung nào là tin giữa người khác với nhau thì trả null */
+function owner() {
+  const c = chat(), isUser = n => /^(?:\{\{user\}\}|user|bạn|cậu|em|tôi|tao|mình|me)$/i.test(n.trim()) || (c.un || []).some(u => same(u, n));
+  const senders = f => [...new Set(f.l.map(x => x[0]).filter(Boolean))], all = Object.values(c.turns).flatMap(v => v.f || []).filter(f => !f.g);
+  /* người thật (không phải tên nhóm): từng có khung riêng chỉ mình họ với user nói */
+  const person = n => c.extra.some(x => same(x, n)) || all.some(f => same(f.n, n) && senders(f).every(w => same(w, n) || isUser(w)));
+  const third = n => !isUser(n) && !isMain(n) && person(n);
+  return f => {
+    const to = f.n.split(/\s*(?:→|⇒|➡️?|➜|->|=>)\s*/);
+    if (to.length > 1) { if (isUser(to[1])) f = { ...f, n: to[0] }; else if (isUser(to[0])) f = { ...f, n: to[1] }; else return null }
+    if (f.g) return f;
+    const host = w => same(w, f.n) || isMain(f.n) && isMain(w), by = senders(f), odd = by.filter(w => !host(w) && !isUser(w));
+    if (!odd.length) return f;
+    if (isMain(f.n)) return (c.un || []).length || odd.some(third) ? null : f;
+    return person(f.n) && odd.some(w => isMain(w) || third(w)) ? null : f;
+  };
+}
 function inbox() {
-  const c = chat(), isUser = n => /^(?:\{\{user\}\}|user|bạn|cậu|em)$/i.test(n.trim()) || (c.un || []).some(u => same(u, n));
-  /* tên những người khác đã từng có khung riêng: để biết người gửi là NPC chứ không phải user */
-  const npc = n => !isUser(n) && !isMain(n) && (c.extra.some(x => same(x, n)) || Object.values(c.turns).some(v => v.f?.some(f => !f.g && same(f.n, n))));
+  const c = chat(), mine = owner();
   const box = [], real = n => c.same?.[norm(n)] || n, find = (n, g) => (!g && isMain(n) && box.find(b => b.main)) || box.find(b => norm(b.n) === norm(n)) || (!g && box.find(b => !b.g && same(b.n, n)));
   const get = (n, g) => { if (!g) n = real(n); let b = find(n, g); if (!b) { b = { n, g: !!g, m: [], at: -1 }; box.push(b) } return b };
   box.push({ n: mainName(), g: false, m: [], at: -1, main: true }); for (const n of c.extra) get(n);
@@ -216,12 +231,8 @@ function inbox() {
   for (const k of K) {
     flush(k); const v = c.turns[k], T = at(k);
     if (v.me) { const b = get(v.me); b.m.push({ me: true, t: v.t, ...T }); b.at = k; Object.assign(b, T) }
-    else for (let f of v.f) {
-      const to = f.n.split(/\s*(?:→|->|=>|➜)\s*/);
-      if (to.length > 1) { if (isUser(to[1])) f = { ...f, n: to[0] }; else if (isUser(to[0])) f = { ...f, n: to[1] }; else continue }
+    else for (const f of v.f.map(mine).filter(Boolean)) {
       const isMe = by => by && (c.un || []).some(u => same(u, by)), host = by => same(by, f.n) || isMain(f.n) && isMain(by), by = [...new Set(f.l.map(x => x[0]).filter(Boolean))];
-      /* chat riêng mà có người thứ ba chen vào: đó là máy của người khác (NPC nhắn cho char), bỏ qua */
-      if (!f.g && by.some(w => !host(w) && !isMe(w) && (isMain(f.n) ? (c.un || []).length || npc(w) : isMain(w) && by.length === 1 && npc(f.n)))) continue;
       const dm = !f.g && (!by.length || isMain(f.n) || by.some(host) || by.every(isMe)), grp = !dm, b = get(f.n, grp); if (dm && c.blk?.[b.main ? 'main' : norm(b.n)]?.some(x => k >= x.from && (x.to == null || k < x.to))) continue; if (grp) b.g = true; else b.as = f.n;
       for (const [w, t0] of f.l) { const o = own(t0, T, f.h), t = o.t; if (MARK.test(t)) { b.m.push({ me: true, sys: true, ...o, t: '📞 ' + t.replace(/^[^\p{L}\d]+/u, '') }); b.d = o.d; b.s = o.s; continue } if (f.l.length === 1 && /^[\s(\[*]*(?:đã đọc|seen|읽음)[\s)\].*✓]*$/iu.test(t)) { for (const x of b.m) if (x.me) x.rd = true } else b.m.push(isMe(w) || dm && w && !host(w) ? { me: true, ...o } : { by: dm ? '' : w, ...o }); b.d = o.d; b.s = o.s }
       b.at = k }
@@ -508,7 +519,7 @@ async function speak() { const k = chat().call, v = sayCall.trim(); if (!k || !v
 function callWatch(now) {
   const c = chat(), T = [...document.querySelectorAll('ms-chat-turn')]; let i = T.length - 1; if (now || i < 0) return; const t = T[i]; if (!t.classList.contains('agent-turn') || t.classList.contains('thought-activity-host') || ![...t.querySelectorAll('ms-text-chunk')].some(x => x.offsetHeight && x.innerText.trim())) return;
   if (c.cw === t.id && c.cwn === t.textContent.length) return; const fresh = Date.now() - hot < 15000; c.cw = t.id; c.cwn = t.textContent.length;
-  const F = frames(t), mk = F.flatMap(f => f.l.map(l => [f.n, l[1].replace(/\s*[(\[]\d{1,2}:\d\d[)\]]\s*$/, '').match(MARK)?.[1]?.toLowerCase()])).filter(x => x[1]), k = c.call;
+  const F = frames(t).map(owner()).filter(Boolean), mk = F.flatMap(f => f.l.map(l => [f.n, l[1].replace(/\s*[(\[]\d{1,2}:\d\d[)\]]\s*$/, '').match(MARK)?.[1]?.toLowerCase()])).filter(x => x[1]), k = c.call;
   if (k && i > k.at) {
     const who = x => same(x, k.n) || k.main && isMain(x), M = mk.filter(x => who(x[0])).map(x => x[1]), gone = M.includes('đã cúp máy');
     if (k.st === 'ring') {
