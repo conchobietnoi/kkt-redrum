@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         redrum · mặc áo cho Google AI Studio
 // @namespace    redrum
-// @version      2.1
+// @version      2.4
 // @description  Giao diện kiểu KakaoTalk và hộp thư điện thoại ngay trong Google AI Studio. Không gửi dữ liệu đi đâu, mọi thứ lưu trên máy bạn.
 // @author       redrum
 // @match        https://aistudio.google.com/*
@@ -196,7 +196,10 @@ function learnNames() {
 const isMain = n => { const c = chat(), k = norm(n); if (c.split?.includes(k)) return false; return same(n, mainName()) || [...titleNames(), ...(c.names || [])].some(x => same(x, n)) || (c.also || []).includes(k) };
 /* gom thành hộp thư */
 function inbox() {
-  const c = chat(), box = [], real = n => c.same?.[norm(n)] || n, find = (n, g) => (!g && isMain(n) && box.find(b => b.main)) || box.find(b => norm(b.n) === norm(n)) || (!g && box.find(b => !b.g && same(b.n, n)));
+  const c = chat(), isUser = n => /^(?:\{\{user\}\}|user|bạn|cậu|em)$/i.test(n.trim()) || (c.un || []).some(u => same(u, n));
+  /* tên những người khác đã từng có khung riêng: để biết người gửi là NPC chứ không phải user */
+  const npc = n => !isUser(n) && !isMain(n) && (c.extra.some(x => same(x, n)) || Object.values(c.turns).some(v => v.f?.some(f => !f.g && same(f.n, n))));
+  const box = [], real = n => c.same?.[norm(n)] || n, find = (n, g) => (!g && isMain(n) && box.find(b => b.main)) || box.find(b => norm(b.n) === norm(n)) || (!g && box.find(b => !b.g && same(b.n, n)));
   const get = (n, g) => { if (!g) n = real(n); let b = find(n, g); if (!b) { b = { n, g: !!g, m: [], at: -1 }; box.push(b) } return b };
   box.push({ n: mainName(), g: false, m: [], at: -1, main: true }); for (const n of c.extra) get(n);
   const K = Object.keys(c.turns).map(Number).sort((a, b) => a - b);
@@ -213,8 +216,12 @@ function inbox() {
   for (const k of K) {
     flush(k); const v = c.turns[k], T = at(k);
     if (v.me) { const b = get(v.me); b.m.push({ me: true, t: v.t, ...T }); b.at = k; Object.assign(b, T) }
-    else for (const f of v.f) {
+    else for (let f of v.f) {
+      const to = f.n.split(/\s*(?:→|->|=>|➜)\s*/);
+      if (to.length > 1) { if (isUser(to[1])) f = { ...f, n: to[0] }; else if (isUser(to[0])) f = { ...f, n: to[1] }; else continue }
       const isMe = by => by && (c.un || []).some(u => same(u, by)), host = by => same(by, f.n) || isMain(f.n) && isMain(by), by = [...new Set(f.l.map(x => x[0]).filter(Boolean))];
+      /* chat riêng mà có người thứ ba chen vào: đó là máy của người khác (NPC nhắn cho char), bỏ qua */
+      if (!f.g && by.some(w => !host(w) && !isMe(w) && (isMain(f.n) ? (c.un || []).length || npc(w) : isMain(w) && by.length === 1 && npc(f.n)))) continue;
       const dm = !f.g && (!by.length || isMain(f.n) || by.some(host) || by.every(isMe)), grp = !dm, b = get(f.n, grp); if (dm && c.blk?.[b.main ? 'main' : norm(b.n)]?.some(x => k >= x.from && (x.to == null || k < x.to))) continue; if (grp) b.g = true; else b.as = f.n;
       for (const [w, t0] of f.l) { const o = own(t0, T, f.h), t = o.t; if (MARK.test(t)) { b.m.push({ me: true, sys: true, ...o, t: '📞 ' + t.replace(/^[^\p{L}\d]+/u, '') }); b.d = o.d; b.s = o.s; continue } if (f.l.length === 1 && /^[\s(\[*]*(?:đã đọc|seen|읽음)[\s)\].*✓]*$/iu.test(t)) { for (const x of b.m) if (x.me) x.rd = true } else b.m.push(isMe(w) || dm && w && !host(w) ? { me: true, ...o } : { by: dm ? '' : w, ...o }); b.d = o.d; b.s = o.s }
       b.at = k }
@@ -236,7 +243,7 @@ async function send(name, text, run = true, call = false) {
   const c0 = chat(), bx = inbox().find(b => (b.as || b.n) === name), nk = bx && c0.nick[bx.k], told = c0.nkt ||= {}; let extra = '';
   if (bx && !call) { if ((nk || '') !== (told[bx.k] || '')) { extra += nk ? ' {{user}} vừa đổi tên lưu của ' + name + ' trong máy thành "' + nk + '", ' + name + ' biết chuyện này, phản ứng đúng tính cách, đừng nhắc hoài.' : ' {{user}} vừa bỏ biệt danh đã đặt cho ' + name + '.'; told[bx.k] = nk || '' } if (!bx.m.some(m => !m.sys) && c0.rel?.[bx.k]) extra += ' ' + name + ' là ai: ' + c0.rel[bx.k] + '.'; save() }
   const keep = box().value; if (!run && keep.trim()) return toast('Ô chat ggAI đang có chữ, gửi hoặc xóa trước nha'), false;
-  put('📱 [KakaoTalk → ' + name + ']\n' + text + '\n(rep bằng khung KakaoTalk của ' + name + (call === 'block' ? ': ' + name + ' vừa bị {{user}} chặn. Từ giờ ' + name + ' không nhắn hay gọi qua KakaoTalk cho {{user}} được nữa, đừng ra khung KakaoTalk riêng của ' + name + ' cho tới khi được bỏ chặn. ' + name + ' không được báo, chỉ thấy tin mình gửi cứ còn số 1, rồi tự nhận ra và phản ứng theo tính cách, muốn liên lạc thì tìm cách khác.)' : call === 'unblock' ? ': {{user}} vừa bỏ chặn ' + name + '. ' + name + ' nhắn lại được rồi, có nhắn hay không là tùy tính cách và tình huống.)' : call ? ': {{user}} đang ' + (text.includes('video') ? 'gọi video' : 'gọi thoại') + ' cho ' + name + '. Bắt máy hay không là tùy tính cách và tình huống. Trong khung chỉ ghi đúng một dòng: Đã bắt máy, hoặc Không bắt máy. Bắt máy thì kể tiếp cuộc gọi trong truyện, để lời ' + name + ' trong ngoặc kép, rồi dừng chờ {{user}} nói. ' + name + ' cúp trước thì khung ghi thêm: Đã cúp máy.)' : ', ngắn thôi. Có lý do trong truyện thì được ngó lơ: đọc mà không rep thì trong khung chỉ ghi đúng hai chữ Đã đọc, chưa đọc thì không ra khung. Người đang đứng cạnh chỉ thấy bấm điện thoại, không biết nội dung.' + extra + ')'));
+  put('📱 [KakaoTalk → ' + name + ']\n' + text + '\n(rep bằng khung KakaoTalk của ' + name + (call === 'block' ? ': ' + name + ' vừa bị {{user}} chặn. Từ giờ ' + name + ' không nhắn hay gọi qua KakaoTalk cho {{user}} được nữa, đừng ra khung KakaoTalk riêng của ' + name + ' cho tới khi được bỏ chặn. ' + name + ' không được báo, chỉ thấy tin mình gửi cứ còn số 1, rồi tự nhận ra và phản ứng theo tính cách, muốn liên lạc thì tìm cách khác.)' : call === 'unblock' ? ': {{user}} vừa bỏ chặn ' + name + '. ' + name + ' nhắn lại được rồi, có nhắn hay không là tùy tính cách và tình huống.)' : call ? ': {{user}} đang ' + (text.includes('video') ? 'gọi video' : 'gọi thoại') + ' cho ' + name + '. Bắt máy hay không là tùy tính cách và tình huống. Trong khung chỉ ghi đúng một dòng: Đã bắt máy, hoặc Không bắt máy. Bắt máy thì kể tiếp cuộc gọi trong truyện, để lời ' + name + ' trong ngoặc kép, rồi dừng chờ {{user}} nói. ' + name + ' cúp trước thì khung ghi thêm: Đã cúp máy.)' : ', ngắn thôi. Có lý do trong truyện thì được ngó lơ: đọc mà không rep thì trong khung chỉ ghi đúng hai chữ Đã đọc, chưa đọc thì không ra khung. Người đang đứng cạnh chỉ thấy bấm điện thoại, không biết nội dung. Khung KakaoTalk chỉ dành cho tin trên máy {{user}}, người khác nhắn cho nhau thì kể bằng lời, không ra khung.' + extra + ')'));
   if (!run) { toast('Đã điền vào ô chat, bấm Run khi muốn gửi'); return true }
   for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 80)); const b = runBtn(); if (b && !b.disabled && b.getAttribute('aria-disabled') !== 'true') { b.click(); setTimeout(() => keep && box() && !box().value && put(keep), 600); return true } }
   toast('Tin đã nằm trong ô chat, bấm Run giúp nha'); return false;
@@ -276,7 +283,7 @@ const J = { hang: 'M3.500 15.500c-1-3 3-6.500 8.500-6.500s9.500 3.500 8.500 6.50
 const chatKey = b => b.main ? 'main' : b.k;
 const ava = (b, s) => { const a = b.mine ? img(D.me) : pica(chatKey(b)); return el('div', { class: 'av' + (s ? ' s' : ''), style: a ? 'background-image:' + url(a) : '' }, a ? '' : (b.g ? '👥' : (b.show[0] || '?').toUpperCase())) };
 const ib = (l, d, f, on, s = 21) => el('button', { class: 'ib', 'aria-label': l, title: l, 'aria-pressed': on == null ? null : String(!!on), onclick: f }, svg(d, s));
-const pick = (acc, fn) => { const f = el('input', { type: 'file', accept: acc }); f.onchange = () => f.files[0] && fn(f.files[0]); f.click() };
+const pick = (acc, fn) => { document.querySelectorAll('.rdm-file').forEach(x => x.remove()); const f = el('input', { type: 'file', accept: acc, class: 'rdm-file', tabindex: -1, style: 'position:fixed;left:-9999px;top:0;opacity:0' }); f.onchange = () => { const x = f.files[0]; f.remove(); if (x) fn(x) }; document.body.append(f); f.click() };
 /* chọn ảnh rồi mở khung chỉnh; cur: ảnh đang xài, có thì mở ra chỉnh lại luôn */
 const pic = (fn, w = 256, h = w, cur = '', drop = null) => cur ? crop(cur, fn, w, h, drop) : pick('image/*', f => { const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { const s = Math.min(1, 1500 / Math.max(im.width, im.height)), c = el('canvas', { width: Math.round(im.width * s), height: Math.round(im.height * s) }), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); crop(c.toDataURL('image/jpeg', .9), fn, w, h, drop) }; im.onerror = () => toast('Ảnh này mở không được'); im.src = u });
 function crop(src, fn, w, h, drop) {
@@ -535,7 +542,7 @@ setInterval(() => { const k = chat().call, x = cbox.querySelector('.ct2'); if (k
 async function ring() {
   if (!box()) return toast('Mở một đoạn chat trước nha'), false; if (busy()) return toast('Char đang rep, đợi xíu'), false; if (box().value.trim()) return toast('Ô chat ggAI đang có chữ, gửi hoặc xóa trước nha'), false;
   const no = inbox().filter(blocked).map(b => b.as || b.n);
-  put('📱 [Điện thoại rung]\n(rep bằng khung KakaoTalk: chọn một người hợp nhất lúc này trong truyện chủ động nhắn cho {{user}} (gọi điện cũng được, lúc đó khung chỉ ghi: Đang gọi tới), đúng tính cách, đúng giờ và những gì người đó biết, 1 đến 3 tin. Lượt này chỉ cần khung tin nhắn, thêm nhiều nhất hai câu kể, không đẩy cảnh đi.' + (no.length ? ' Không chọn ' + no.join(', ') + ' vì đang bị chặn.' : '') + ')');
+  put('📱 [Điện thoại rung]\n(rep bằng khung KakaoTalk: chọn một người hợp nhất lúc này trong truyện chủ động nhắn cho {{user}} (gọi điện cũng được, lúc đó khung chỉ ghi: Đang gọi tới), đúng tính cách, đúng giờ và những gì người đó biết, 1 đến 3 tin. Lượt này chỉ cần khung tin nhắn, thêm nhiều nhất hai câu kể, không đẩy cảnh đi. Khung chỉ dành cho tin gửi tới máy {{user}}, không ra khung tin người khác nhắn cho nhau.' + (no.length ? ' Không chọn ' + no.join(', ') + ' vì đang bị chặn.' : '') + ')');
   for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 80)); const b = runBtn(); if (b && !b.disabled && b.getAttribute('aria-disabled') !== 'true') { b.click(); return true } } return false;
 }
 let idle = Date.now(), autos = 0;
