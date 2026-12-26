@@ -1,4 +1,4 @@
-# 🩸 redrum · áo KakaoTalk cho Google AI Studio (bản test)
+# KakaoTalk cho Google AI Studio (bản test)
 
 ## Cài
 1. Cài tiện ích **Tampermonkey** từ Chrome Web Store.
