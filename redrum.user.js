@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         redrum · mặc áo cho Google AI Studio
 // @namespace    redrum
-// @version      2.8
+// @version      2.9
 // @description  Giao diện kiểu KakaoTalk và hộp thư điện thoại ngay trong Google AI Studio. Không gửi dữ liệu đi đâu, mọi thứ lưu trên máy bạn.
 // @author       redrum
 // @match        https://aistudio.google.com/*
@@ -20,7 +20,20 @@ if (window.__redrum) return; window.__redrum = true;
 const KEY = 'redrum.v1';
 let D = {}; try { D = JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) {}
 D = Object.assign({ on: true, pal: 'yellow', fs: 16, say: true, me: '', side: true, chips: true, wc: true, chats: {} }, D);
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); return true } catch (e) { toast('Bộ nhớ đầy, bỏ bớt ảnh đại diện nha'); return false } };
+/* kho chung với ggAI: gần đầy thì bỏ tin đã chép của đoạn lâu chưa mở (đọc lại được từ truyện), ảnh, biệt danh, chặn, cuộc gọi giữ nguyên */
+const MAX = 2e6;
+const trim = max => {
+  let n = JSON.stringify(D).length; const cur = pid();
+  const old = Object.entries(D.chats).filter(([id, c]) => id !== cur && Object.keys(c.turns || {}).length).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  for (const [, c] of old) { if (n <= max) break; n -= JSON.stringify(c.turns).length + JSON.stringify(c.tm || {}).length; c.turns = {}; delete c.tm; c.cut = 1 }
+};
+const write = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); return true } catch (e) { return false } };
+const save = () => {
+  if (JSON.stringify(D).length > MAX) trim(MAX * .75);
+  if (write()) return true;
+  trim(0); if (write()) return true;
+  toast('Bộ nhớ trình duyệt đầy, thay đổi mới chưa lưu được'); return false;
+};
 const pid = () => (location.pathname.match(/\/prompts\/([\w-]+)/) || [])[1] || '';
 const blank = () => ({ ava: {}, nick: {}, read: {}, turns: {}, extra: [] }), NONE = blank();
 const chat = (id = pid()) => id ? D.chats[id] ||= blank() : NONE;
@@ -653,6 +666,9 @@ idb.then(() => { paint(); dress(); draw(); side() });
 let at = pid(), was = false, tm, hot = 0; const DRAFT = { [at]: ui.draft };
 const tick = () => {
   tm = 0; button(); learnNames();
+  /* ghi lần mở gần nhất để biết đoạn nào lâu rồi chưa đụng */
+  const cc = D.chats[pid()];
+  if (cc && !(Date.now() - cc.at < 36e5)) { cc.at = Date.now(); const cut = cc.cut; delete cc.cut; save(); if (cut) toast('Tin cũ đoạn này đã dọn cho nhẹ máy, vào nút ba chấm bấm Đọc lại tin cũ nha') }
   if (at !== pid()) {
     const was0 = at, tmp = D.chats.new_chat; at = pid(); moved = Date.now();
     /* đoạn mới vừa được lưu: mang theo ảnh, danh bạ đã đặt lúc còn là đoạn nháp */
