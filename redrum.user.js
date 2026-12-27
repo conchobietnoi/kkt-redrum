@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         redrum · mặc áo cho Google AI Studio
 // @namespace    redrum
-// @version      3.1
+// @version      3.2
 // @description  Giao diện kiểu KakaoTalk và hộp thư điện thoại ngay trong Google AI Studio. Không gửi dữ liệu đi đâu, mọi thứ lưu trên máy bạn.
 // @author       redrum
 // @match        https://aistudio.google.com/*
@@ -38,6 +38,8 @@ const pid = () => (location.pathname.match(/\/prompts\/([\w-]+)/) || [])[1] || '
 const blank = () => ({ ava: {}, nick: {}, read: {}, turns: {}, extra: [] }), NONE = blank();
 const chat = (id = pid()) => id ? D.chats[id] ||= blank() : NONE;
 delete D.chats[''];
+/* chat nháp luôn bắt đầu trắng, không giữ ảnh của nháp trước */
+delete D.chats.new_chat;
 
 /* ---------- tiện ích dựng giao diện (trang cấm innerHTML nên dựng từng phần tử) ---------- */
 const el = (tag, at, ...kids) => {
@@ -55,10 +57,11 @@ const pull = ok => { const q = store('readonly').openCursor(); q.onsuccess = () 
 const idb = new Promise(ok => { try { const r = indexedDB.open('redrum', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => { db = r.result; pull(ok) }; r.onerror = r.onblocked = () => ok(false) } catch (e) { ok(false) } });
 const img = v => !v ? '' : v.startsWith('idb:') ? IMG[v] || '' : v;
 const keep = (d, s) => { if (!db) return d; const k = 'idb:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); IMG[k] = d; store('readwrite').put(d, k); if (s) { IMG[k + 's'] = s; store('readwrite').put(s, k + 's') } return k };
-/* ảnh gắn theo char: đoạn chat khác của cùng char tự xài lại ảnh cũ */
-const charKey = c => norm((c.name || '').replace(/^(Copy of\s+)+/i, '')).slice(0, 40);
+/* "Playground", "Untitled prompt" là tên chung của ggAI, không phải tên char */
+const GEN = n => /^(?:playground|untitled(?: prompt)?)?$/i.test(String(n || '').replace(/^(Copy of\s+)+/i, '').trim());
 const pica = k => img(picRaw(k)), srcOf = v => IMG[v + 's'] || img(v);
-const picRaw = k => { const c = chat(); if (c.ava[k] != null) return c.ava[k]; const n = charKey(c); if (!n) return ''; for (const x of Object.values(D.chats)) if (x !== c && x.ava?.[k] && charKey(x) === n) return x.ava[k]; return '' };
+/* ảnh của đoạn nào chỉ hiện ở đoạn đó: tên đoạn không đủ để biết có cùng char hay không */
+const picRaw = k => chat().ava[k] ?? '';
 
 /* ---------- màu ---------- */
 const PAL = {
@@ -183,6 +186,12 @@ function remap(c, a, b) {
   for (const e of c.evs || []) e.at = edge(e.at); for (const k in c.blk || {}) for (const r of c.blk[k]) { r.from = edge(r.from); r.to = edge(r.to) }
   return true;
 }
+/* khung riêng của người này nay thành khung char: mang theo ảnh, chặn, và dọn đồ lưu dưới tên chung */
+function adopt(c, k) {
+  if (c.ava[k] != null && c.ava.main == null) c.ava.main = c.ava[k];
+  if (c.blk?.[k] && !c.blk.main) { c.blk.main = c.blk[k]; delete c.blk[k] }
+  const old = norm(c.name); for (const o of [c.nick, c.read, c.rel, c.nkt]) if (o && old && o[old] != null) { o[k] ??= o[old]; delete o[old] }
+}
 function scan() {
   const id = pid(); if (!id || id === 'new_chat') return false;
   const c = chat(id), T = [...document.querySelectorAll('ms-chat-turn')]; let ch = false;
@@ -218,12 +227,15 @@ function scan() {
   stable = T.length === lastN ? stable + 1 : 0; lastN = T.length;
   if (stable > 6) for (const k of Object.keys(c.turns)) if (+k >= T.length) { delete c.turns[k]; ch = true }
   if (stable > 6) for (const k of Object.keys(c.tm || {})) if (+k >= T.length) delete c.tm[k];
-  const name = document.querySelector('h1.mode-title')?.textContent.trim(); if (name && c.name !== name) { c.name = name; ch = true }
+  const name = document.querySelector('h1.mode-title')?.textContent.trim(); if (name && c.name !== name && !(GEN(name) && c.name && !GEN(c.name))) { c.name = name; ch = true }
+  if (GEN(c.name) && !c.first && !c.names?.length && (c.first = firstFrom(c))) { adopt(c, norm(c.first)); ch = true }
   if (ch) save(); return ch;
 }
 /* tên đoạn kiểu "RUM - Kang Si-woo": cả hai phần đều là char */
-const titleNames = () => (chat().name || '').replace(/^(Copy of\s+)+/i, '').split(/\s+[-–—|·]\s+|\s*[(),/]\s*/).map(x => x.trim().replace(/[.!]+$/, '')).filter(x => x.length > 1 && x.length < 31);
-const mainName = () => { const c = chat(), p = (c.name || '').replace(/^(Copy of\s+)+/i, '').split(/\s+[-–—|]\s+/)[0].trim().replace(/[.!]+$/, '').slice(0, 30), N = c.names || []; return N.length && ![p, ...titleNames()].some(x => N.some(n => same(x, n))) ? N[0] : p || 'Char' };
+const titleNames = () => (GEN(chat().name) ? '' : chat().name).replace(/^(Copy of\s+)+/i, '').split(/\s+[-–—|·]\s+|\s*[(),/]\s*/).map(x => x.trim().replace(/[.!]+$/, '')).filter(x => x.length > 1 && x.length < 31);
+/* tên chung thì char là người nhắn riêng đầu tiên trong truyện */
+const firstFrom = c => Object.keys(c.turns || {}).map(Number).sort((a, b) => a - b).flatMap(k => c.turns[k].f || []).find(f => !f.g && !/→|⇒|➡|➜|->|=>/.test(f.n))?.n || '';
+const mainName = () => { const c = chat(), p = (GEN(c.name) ? c.first || '' : c.name).replace(/^(Copy of\s+)+/i, '').split(/\s+[-–—|]\s+/)[0].trim().replace(/[.!]+$/, '').slice(0, 30), N = c.names || []; return N.length && ![p, ...titleNames()].some(x => N.some(n => same(x, n))) ? N[0] : p || 'Char' };
 /* một người nhiều tên (nghệ danh, tên thật): đọc dòng {{char}} trong System instructions, hoặc người dùng tự gộp */
 function learnNames() {
   const c = chat(), s = document.querySelector('.system-instructions-card')?.textContent || ''; if (!s) return;
@@ -705,7 +717,7 @@ const tick = () => {
   const cc = D.chats[pid()];
   if (cc && !(Date.now() - cc.at < 36e5)) { cc.at = Date.now(); const cut = cc.cut; delete cc.cut; save(); if (cut) toast('Tin cũ đoạn này đã dọn cho nhẹ máy, vào nút ba chấm bấm Đọc lại tin cũ nha') }
   if (at !== pid()) {
-    const was0 = at, tmp = D.chats.new_chat; at = pid(); moved = Date.now();
+    const was0 = at; at = pid(); moved = Date.now(); if (at === 'new_chat') delete D.chats.new_chat; const tmp = D.chats.new_chat;
     /* đoạn mới vừa được lưu: mang theo ảnh, danh bạ đã đặt lúc còn là đoạn nháp */
     if (was0 === 'new_chat' && tmp) { delete D.chats.new_chat; if (at && moved - hot < 6e4 && !Object.keys(D.chats[at]?.turns || {}).length) D.chats[at] = tmp; save() }
     ui.draft = DRAFT[at] ||= {}; callSig = '-'; sayCall = ''; lastN = stable = 0; ui.who = ''; ui.opt = false; ui.tab = 'chats'; paint(); dress(); draw(); side() }
