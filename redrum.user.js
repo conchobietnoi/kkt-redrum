@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         redrum · mặc áo cho Google AI Studio
 // @namespace    redrum
-// @version      3.0
+// @version      3.1
 // @description  Giao diện kiểu KakaoTalk và hộp thư điện thoại ngay trong Google AI Studio. Không gửi dữ liệu đi đâu, mọi thứ lưu trên máy bạn.
 // @author       redrum
 // @match        https://aistudio.google.com/*
@@ -118,6 +118,8 @@ ${a ? `ms-chat-turn.agent-turn:not(.thought-activity-host) .virtual-scroll-conta
 ms-chat-turn.agent-turn:not(.thought-activity-host) .virtual-scroll-container::before{content:"";position:absolute;left:0;top:0;width:44px;height:44px;border-radius:16px;background:${url(a)} center/cover}` : ''}
 ${m ? `ms-chat-turn.user-turn .virtual-scroll-container{position:relative;padding-right:56px!important}
 ms-chat-turn.user-turn .virtual-scroll-container::after{content:"";position:absolute;right:0;top:0;width:44px;height:44px;border-radius:16px;background:${url(m)} center/cover}` : ''}
+${a ? `@media(max-width:700px){ms-chat-turn.agent-turn:not(.thought-activity-host) .virtual-scroll-container{padding-left:0!important;padding-top:52px!important}}` : ''}
+${m ? `@media(max-width:700px){ms-chat-turn.user-turn .virtual-scroll-container{padding-right:0!important;padding-top:52px!important}}` : ''}
 .rdm-btn{display:inline-grid;place-items:center;position:relative;width:38px;height:38px;border:0;border-radius:50%;cursor:pointer;background:${p.dark ? '#33353E' : '#14181F'};color:${p.mine};flex:none;margin-left:6px}
 .rdm-btn:focus-visible{outline:3px solid ${p.ac};outline-offset:2px}
 .rdm-btn[data-n]::after{content:attr(data-n);position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#E0102A;color:#fff;font:700 11px/18px system-ui}`;
@@ -311,9 +313,9 @@ function dress() {
   const p = P(), mix = n => `color-mix(in srgb,${p.tx} ${n}%,${p.side})`;
   css.textContent = `*{box-sizing:border-box;margin:0}button,input,textarea{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;padding:0;text-align:inherit}button:focus-visible,input:focus-visible{outline:2px solid ${p.ac};outline-offset:2px}textarea:focus{outline:none}
 .w{position:fixed;pointer-events:auto;display:flex;width:430px;max-width:calc(100vw - 16px);height:min(690px,calc(100vh - 92px));border-radius:10px;overflow:hidden;color:${p.tx};background:${p.side};font:14.5px/1.45 Inter,Pretendard,"Apple SD Gothic Neo","Segoe UI",system-ui,sans-serif;box-shadow:0 0 0 1px ${p.dark ? '#ffffff24' : '#0002'},0 16px 44px #0006}
-.w.big{height:calc(100vh - 16px)}.w.roll{height:auto}.w.roll .body,.w.roll .rail{display:none}.col{flex:1;min-width:0;display:flex;flex-direction:column}.body{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.w.big{height:calc(100vh - 16px)}.gr{flex:none;height:18px;cursor:ns-resize;touch-action:none;display:grid;place-items:center}.gr::after{content:"";width:44px;height:4px;border-radius:2px;background:${p.tv}66}.w.roll .gr{display:none}@media(min-width:900px){.gr{cursor:nwse-resize}}.w.roll{height:auto}.w.roll .body,.w.roll .rail{display:none}.col{flex:1;min-width:0;display:flex;flex-direction:column}.body{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 .bar{display:flex;justify-content:flex-end;height:32px;flex:none;cursor:move;touch-action:none;align-items:stretch}.bar b{flex:1;padding:8px 14px 0;font-size:12.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.bar button{width:40px;display:grid;place-items:center;color:${p.tv}}.bar button:hover{background:#8883;color:${p.tx}}
-.rail{width:72px;flex:none;background:${mix(5)};display:flex;flex-direction:column;align-items:center;gap:14px;padding:30px 0 16px}.rail button{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:${p.tv};position:relative;opacity:.8}.rail button:hover{background:#8882}.rail button[aria-pressed=true]{color:${p.tx};opacity:1}.rail i{position:absolute;right:-1px;top:0}.rail .f path{fill:currentColor}.rail .d path{stroke-width:3.6}.rail hr{flex:1;border:0}
+.rail{overflow-y:auto;scrollbar-width:none;width:72px;flex:none;background:${mix(5)};display:flex;flex-direction:column;align-items:center;gap:14px;padding:30px 0 16px}.rail button{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:${p.tv};position:relative;opacity:.8}.rail button:hover{background:#8882}.rail button[aria-pressed=true]{color:${p.tx};opacity:1}.rail i{position:absolute;right:-1px;top:0}.rail .f path{fill:currentColor}.rail .d path{stroke-width:3.6}.rail hr{flex:1;border:0}
 .n{font:700 11.5px/18px Inter,system-ui;min-width:18px;height:18px;border-radius:9px;background:#D93F0B;color:#fff;text-align:center;padding:0 5px;flex:none;font-style:normal}
 .hd{display:flex;align-items:center;gap:2px;padding:4px 14px 8px 22px}.hd h2{font-size:19px;font-weight:700;flex:1;min-width:0}.hd h2 button{display:inline-flex;align-items:center;gap:6px;font-weight:700}.ib{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;flex:none}.ib:hover,.ib[aria-pressed=true]{background:#8883}
 .ps{display:flex;gap:8px;padding:2px 22px 10px}.p{height:36px;min-width:42px;padding:0 14px;border-radius:18px;background:${mix(6)};display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13.5px}.p:hover{background:${mix(11)}}.p[aria-pressed=true]{background:${p.tx};color:${p.side}}
@@ -391,7 +393,7 @@ function win(id, label, kids, onclose, cls = '') {
   const w = el('div', { class: 'w ' + cls + (ui.big[id] ? ' big' : '') + (ui.roll[id] ? ' roll' : ''), role: 'dialog', 'aria-label': label, 'data-w': id });
   const tb = (l, d, f) => el('button', { 'aria-label': l, title: l, onclick: f }, svg(d, 14));
   const bar = el('div', { class: 'bar' }, el('b', {}, ui.roll[id] ? label : ''), tb(ui.roll[id] ? 'Mở ra' : 'Thu nhỏ', J.min, () => { ui.roll[id] = !ui.roll[id]; draw() }), tb('Phóng to', J.max, () => { ui.big[id] = !ui.big[id]; ui.roll[id] = false; if (D.pos) delete D.pos[id]; draw() }), tb('Đóng', I.x, onclose));
-  const col = el('div', { class: 'col' }, bar, el('div', { class: 'body' }, kids.main)); if (kids.rail) w.append(kids.rail); w.append(col);
+  const col = el('div', { class: 'col' }, bar, el('div', { class: 'body' }, kids.main)); if (kids.rail) w.append(kids.rail); w.append(col); col.append(grip(w, id));
   w.style.zIndex = ui.top === id ? 2 : 1; if (id === 'chat') w.style.opacity = D.op || 1;
   w.addEventListener('pointerdown', () => { if (ui.top !== id) { ui.top = id; for (const x of app.children) if (x.dataset.w) x.style.zIndex = x.dataset.w === id ? 2 : 1 } });
   bar.addEventListener('pointerdown', e => {
@@ -402,8 +404,29 @@ function win(id, label, kids, onclose, cls = '') {
   return w;
 }
 const place = (w, x, y) => { w.style.right = w.style.bottom = 'auto'; w.style.left = Math.max(8 - w.offsetWidth + 120, Math.min(innerWidth - 120, x)) + 'px'; w.style.top = Math.max(0, Math.min(innerHeight - 40, y)) + 'px' };
+/* phần màn hình thật sự nhìn thấy, đã trừ thanh trình duyệt và bàn phím */
+const seen = () => { const v = window.visualViewport; return v ? Math.min(innerHeight, v.height * v.scale) : innerHeight };
+function fit(w) {
+  const id = w.dataset.w; if (ui.roll[id]) { w.style.height = w.style.width = ''; return }
+  const moved = wide() && !ui.big[id] && D.pos?.[id], max = seen() - (moved ? 16 : (parseFloat(w.style.top) || 0) + 8);
+  w.style.height = Math.max(240, Math.min(ui.big[id] ? max : D.h || 690, max)) + 'px';
+  w.style.width = wide() && D.wd && !ui.big[id] ? Math.max(340, Math.min(D.wd, innerWidth - 16)) + 'px' : '';
+}
 function seat() {
-  for (const w of app.children) { const id = w.dataset.w, p = wide() && !ui.big[id] && D.pos?.[id]; if (p) place(w, ...p); else { w.style.right = (wide() ? id === 'chat' ? 470 : 24 : 8) + 'px'; w.style.top = ui.big[id] ? '8px' : (wide() ? 76 : 60) + 'px' } }
+  for (const w of app.children) { const id = w.dataset.w, p = wide() && !ui.big[id] && D.pos?.[id]; if (p) place(w, ...p); else { w.style.right = (wide() ? id === 'chat' ? 470 : 24 : 8) + 'px'; w.style.top = ui.big[id] ? '8px' : (wide() ? 76 : 60) + 'px' } fit(w) }
+}
+window.visualViewport?.addEventListener('resize', () => { for (const w of app.children) if (w.dataset.w) fit(w) });
+/* thanh kéo ở đáy: điện thoại chỉnh cao thấp, máy tính chỉnh cả ngang */
+function grip(w, id) {
+  const g = el('div', { class: 'gr', role: 'separator', title: 'Kéo để chỉnh kích thước', 'aria-label': 'Kéo để chỉnh kích thước' });
+  g.addEventListener('pointerdown', e => {
+    e.preventDefault(); g.setPointerCapture(e.pointerId); const r = w.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    if (wide()) place(w, r.left, r.top); ui.big[id] = false; w.classList.remove('big');
+    const mv = v => { D.h = Math.round(Math.max(420, Math.min(seen() - r.top - 4, r.height + v.clientY - y0))); w.style.height = D.h + 'px'; if (wide()) { D.wd = Math.round(Math.max(340, Math.min(innerWidth - r.left - 4, r.width + v.clientX - x0))); w.style.width = D.wd + 'px' } };
+    const up = () => { g.removeEventListener('pointermove', mv); if (wide()) (D.pos ||= {})[id] = [parseInt(w.style.left), parseInt(w.style.top)]; save(); seat() };
+    g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up, { once: true }); g.addEventListener('pointercancel', up, { once: true });
+  });
+  return g;
 }
 addEventListener('resize', () => { if (ui.open) draw() });
 const menu = (items, style) => el('div', { class: 'mn', style }, items.map(([l, f, on]) => el('button', { 'aria-pressed': on == null ? null : String(!!on), onclick: () => { ui.menu = ''; f(); draw() } }, l)));
@@ -435,7 +458,7 @@ function listWin(L) {
   const rail = el('div', { class: 'rail' }, rb('Bạn bè', J.user, go('friends'), tab === 'friends'), rb('Tin nhắn', J.chat, go('chats'), tab === 'chats', un), rb('Thêm', J.dots, go('more'), tab === 'more'), el('hr'), rb('Đổi màu nhanh', J.face, () => { flip('pal')() }, ui.menu === 'pal'), rb(D.mute ? 'Bật thông báo' : 'Tắt thông báo', D.mute ? J.mute : J.bell, () => { D.mute = !D.mute; save(); draw(); toast(D.mute ? 'Đã tắt thông báo tin mới' : 'Đã bật thông báo tin mới') }, false), rb('Giao diện', J.gear, go('set'), tab === 'set'));
   const close = () => { ui.open = false; draw() }, main = [];
   if (tab === 'set') main.push(el('div', { class: 'hd' }, el('h2', {}, 'Giao diện')), el('div', { class: 'sc' }, settings()));
-  else if (tab === 'more') main.push(el('div', { class: 'hd' }, el('h2', {}, 'Thêm')), el('div', { class: 'sc' }, el('div', { class: 'set' }, el('button', { class: 'p', onclick: sweep }, 'Đọc lại tin cũ'), el('button', { class: 'p', onclick: () => { for (const b of L) c.read[b.k] = b.m.filter(x => !x.me).length; save(); draw() } }, 'Đánh dấu đã đọc hết'), el('div', {}, el('button', { class: 'p', onclick: () => ring() }, '📩 Để NPC nhắn trước'), el('p', { style: 'font-size:12.5px;margin-top:6px' }, 'Gửi 1 lượt cho AI chọn ai nhắn mày lúc này.'.replace('mày', 'bạn'))), el('label', { class: 'ln' }, el('span', {}, 'NPC tự nhắn khi bạn im 5 phút (tốn lượt, tối đa 3 lần)'), (() => { const i = el('input', { type: 'checkbox' }); i.checked = !!D.auto; i.onchange = () => { D.auto = i.checked; save() }; return i })()), el('button', { class: 'p', onclick: backup }, '⬇️ Sao lưu theme ra file'), el('button', { class: 'p', onclick: restore }, '⬆️ Nhập file sao lưu'), el('button', { class: 'p', onclick: () => { delete D.pos; D.op = 1; save(); draw() } }, 'Đưa cửa sổ về chỗ cũ'))));
+  else if (tab === 'more') main.push(el('div', { class: 'hd' }, el('h2', {}, 'Thêm')), el('div', { class: 'sc' }, el('div', { class: 'set' }, el('button', { class: 'p', onclick: sweep }, 'Đọc lại tin cũ'), el('button', { class: 'p', onclick: () => { for (const b of L) c.read[b.k] = b.m.filter(x => !x.me).length; save(); draw() } }, 'Đánh dấu đã đọc hết'), el('div', {}, el('button', { class: 'p', onclick: () => ring() }, '📩 Để NPC nhắn trước'), el('p', { style: 'font-size:12.5px;margin-top:6px' }, 'Gửi 1 lượt cho AI chọn ai nhắn mày lúc này.'.replace('mày', 'bạn'))), el('label', { class: 'ln' }, el('span', {}, 'NPC tự nhắn khi bạn im 5 phút (tốn lượt, tối đa 3 lần)'), (() => { const i = el('input', { type: 'checkbox' }); i.checked = !!D.auto; i.onchange = () => { D.auto = i.checked; save() }; return i })()), el('button', { class: 'p', onclick: backup }, '⬇️ Sao lưu theme ra file'), el('button', { class: 'p', onclick: restore }, '⬆️ Nhập file sao lưu'), el('button', { class: 'p', onclick: () => { delete D.pos; delete D.h; delete D.wd; D.op = 1; save(); draw() } }, 'Đưa cửa sổ về chỗ cũ'))));
   else if (tab === 'friends') {
     const seen = new Set(), F = []; for (const b of L) if (!b.g) { F.push(b); seen.add(b.k) }
     for (const b of L) if (b.g) for (const m of b.m) if (m.by && !isMain(m.by) && !seen.has(norm(m.by)) && !F.some(x => same(x.n, m.by))) { seen.add(norm(m.by)); F.push({ k: norm(m.by), n: m.by, show: m.by }) }
