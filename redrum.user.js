@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         redrum · mặc áo cho Google AI Studio
 // @namespace    redrum
-// @version      3.3
+// @version      3.4
 // @description  Giao diện kiểu KakaoTalk và hộp thư điện thoại ngay trong Google AI Studio. Không gửi dữ liệu đi đâu, mọi thứ lưu trên máy bạn.
 // @author       redrum
 // @match        https://aistudio.google.com/*
@@ -685,11 +685,30 @@ function say() {
   CSS.highlights.set('redrum-say', H);
 }
 
+/* giấu từ chỗ dòng dặn tới hết tin, trang hay theme khác bày chữ kiểu gì cũng vậy; ghi thẳng style để theme khác không đè được */
+function hideNote(x) {
+  const w = document.createTreeWalker(x, NodeFilter.SHOW_TEXT), N = [];
+  for (let n; n = w.nextNode();) if (!n.parentElement.closest('textarea,button,style')) N.push(n);
+  let at = N.map(n => n.data).join('').search(/\((?:rep bằng khung|chuyện điện thoại)/);
+  if (at < 0) return;
+  for (let n of N) {
+    const len = n.data.length;
+    if (at >= len) { at -= len; continue }
+    if (at > 0) n = n.splitText(at);
+    at = 0;
+    if (!n.data.trim()) continue;
+    let s = n.parentElement;
+    if (s.tagName !== 'SPAN' || s.childNodes.length !== 1) { s = document.createElement('span'); n.replaceWith(s); s.append(n) }
+    if (s.dataset.rdm !== 'note') s.dataset.rdm = 'note';
+    if (s.style.display !== 'none') s.style.setProperty('display', 'none', 'important');
+  }
+}
 /* gắn nhãn cho tin gửi từ điện thoại để thu gọn, không sửa chữ */
 function tidy() {
   for (const t of document.querySelectorAll('ms-chat-turn.user-turn')) {
     if (!/^\s*📱\s*\[(?:KakaoTalk →|Điện thoại rung|Cúp máy →|Nói qua điện thoại →|Nghe máy →|Từ chối cuộc gọi →)/u.test(t.querySelector('ms-text-chunk')?.textContent || '')) continue;
-    for (const s of t.querySelectorAll('ms-text-chunk span:not([data-rdm])')) { if (s.firstElementChild) continue; const v = s.textContent.trim(); if (/^\((?:rep bằng khung|chuyện điện thoại)/.test(v)) s.dataset.rdm = 'note'; else if (/^📱\s*\[(?:(?:KakaoTalk|Cúp máy|Nói qua điện thoại|Nghe máy|Từ chối cuộc gọi) →.+|Điện thoại rung)\]$/u.test(v)) s.dataset.rdm = 'head' }
+    for (const x of t.querySelectorAll('ms-text-chunk')) hideNote(x);
+    for (const s of t.querySelectorAll('ms-text-chunk span:not([data-rdm])')) { if (!s.firstElementChild && /^📱\s*\[(?:(?:KakaoTalk|Cúp máy|Nói qua điện thoại|Nghe máy|Từ chối cuộc gọi) →.+|Điện thoại rung)\]$/u.test(s.textContent.trim())) s.dataset.rdm = 'head' }
   }
 }
 /* trang chỉ dựng lượt đang thấy, nên lướt qua một lần để nhặt đủ tin cũ rồi quay về chỗ cũ */
