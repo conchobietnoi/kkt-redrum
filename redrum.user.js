@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         redrum · mặc áo cho Google AI Studio
 // @namespace    redrum
-// @version      3.2
+// @version      3.3
 // @description  Giao diện kiểu KakaoTalk và hộp thư điện thoại ngay trong Google AI Studio. Không gửi dữ liệu đi đâu, mọi thứ lưu trên máy bạn.
 // @author       redrum
 // @match        https://aistudio.google.com/*
@@ -79,6 +79,8 @@ const WD = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%
 function paint() {
   const p = P(), c = chat(), a = pica('main'), m = img(D.me), wall = pica('wall');
   const V = { 'v3-surface': p.bg, 'v3-surface-container': p.card, 'v3-surface-container-high': p.card, 'v3-surface-container-highest': p.soft, 'v3-surface-left-nav': p.side, 'v3-surface-left-nav-border': 'transparent', 'v3-text': p.tx, 'v3-text-var': p.tv, 'v3-text-link': p.ac, 'v3-text-on-button': p.tx, 'v3-button-container': p.soft, 'v3-button-container-high': p.soft, 'v3-button-container-highest': p.soft, 'v3-button-container-accent': p.mine, 'v3-button-container-accent-hover': p.mine, 'v3-hover': p.soft, 'v3-dialog-surface': p.card, 'v3-outline': p.dark ? '#3A3C45' : '#00000022', 'v3-outline-var': p.dark ? '#30323A' : '#00000014', 'nav-item-active': p.dark ? '#33353E' : '#0000001A', 'nav-item-hover': p.soft, 'markdown-blockquote-bg': p.soft, 'logo-lockup': p.tx };
+  /* giấu dòng dặn AI trên màn hình (AI vẫn đọc đủ), kể cả khi tắt giao diện để xài theme khác */
+  const HIDE = '[data-rdm=note]{display:none!important}\n[data-rdm=head]{font-size:12px!important;opacity:.65}';
   skin.textContent = !D.on ? '' : `
 body{color-scheme:${p.dark ? 'dark' : 'light'}!important;${Object.entries(V).map(([k, v]) => `--color-${k}:${v}!important`).join(';')};--rdm-mine:${p.mine};--rdm-card:${p.card};--rdm-soft:${p.soft};--rdm-tx:${p.tx};--rdm-ac:${p.ac}}
 body,.makersuite-layout,.layout-wrapper,ms-prompt-renderer,ms-chunk-editor,.chunk-editor-main{background:${p.bg}!important;color:${p.tx}!important}
@@ -111,9 +113,7 @@ ms-frozen-lake-overlay{display:none!important}
 .mat-mdc-option:hover,.mat-mdc-option.mdc-list-item--selected,.mat-mdc-option.mat-mdc-option-active{background:${p.soft}!important}
 ms-right-side-panel .mat-mdc-text-field-wrapper{background:${p.soft}!important;border-radius:10px!important}
 ms-right-side-panel button.system-instructions-card,ms-right-side-panel .model-selector-card{background:${p.soft}!important;box-shadow:none!important}
-/* tin gửi từ điện thoại: giấu dòng dặn AI, chỉ giấu trên màn hình, AI vẫn đọc đủ */
-[data-rdm=note]{display:none!important}
-[data-rdm=head]{font-size:12px!important;opacity:.65}
+${HIDE}
 ms-run-button button:not([disabled]):not([aria-disabled=true]){background:${p.mine}!important;color:#14181F!important}
 ms-run-button button:not([disabled]):not([aria-disabled=true]) *{color:#14181F!important}
 ::highlight(redrum-say){color:${p.ac}}
@@ -126,7 +126,7 @@ ${m ? `@media(max-width:700px){ms-chat-turn.user-turn .virtual-scroll-container{
 .rdm-btn{display:inline-grid;place-items:center;position:relative;width:38px;height:38px;border:0;border-radius:50%;cursor:pointer;background:${p.dark ? '#33353E' : '#14181F'};color:${p.mine};flex:none;margin-left:6px}
 .rdm-btn:focus-visible{outline:3px solid ${p.ac};outline-offset:2px}
 .rdm-btn[data-n]::after{content:attr(data-n);position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#E0102A;color:#fff;font:700 11px/18px system-ui}`;
-  if (!D.on) skin.textContent = `.rdm-btn{display:inline-grid;place-items:center;position:relative;width:38px;height:38px;border:0;border-radius:50%;cursor:pointer;background:#14181F;color:#FFE500;flex:none;margin-left:6px}.rdm-btn[data-n]::after{content:attr(data-n);position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;border-radius:9px;background:#E0102A;color:#fff;font:700 11px/18px system-ui}`;
+  if (!D.on) skin.textContent = `${HIDE}\n.rdm-btn{display:inline-grid;place-items:center;position:relative;width:38px;height:38px;border:0;border-radius:50%;cursor:pointer;background:#14181F;color:#FFE500;flex:none;margin-left:6px}.rdm-btn[data-n]::after{content:attr(data-n);position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;border-radius:9px;background:#E0102A;color:#fff;font:700 11px/18px system-ui}`;
 }
 
 /* ---------- đọc tin nhắn trong truyện ---------- */
