@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         redrum · mặc áo cho Google AI Studio
 // @namespace    redrum
-// @version      3.4
+// @version      3.5
 // @description  Giao diện kiểu KakaoTalk và hộp thư điện thoại ngay trong Google AI Studio. Không gửi dữ liệu đi đâu, mọi thứ lưu trên máy bạn.
 // @author       redrum
 // @match        https://aistudio.google.com/*
@@ -494,7 +494,7 @@ function listWin(L) {
 const EMO = '😀 😂 🤣 😊 😍 🥰 😘 😜 🤔 🙄 😒 😏 😳 🥺 😢 😭 😤 😡 🤬 😱 💀 🤡 👀 🙏 👍 👎 👌 ✌️ 🫶 ❤️ 💔 🩸'.split(' ');
 const ATT = [['📷 Ảnh', 'Ảnh'], ['🎤 Tin thoại', 'Tin thoại'], ['📍 Vị trí', 'Vị trí'], ['💸 Chuyển tiền', 'Chuyển tiền']];
 function chatWin(b, L) {
-  const c = chat(), close = () => { ui.who = ''; ui.opt = ui.cf = false; draw() }, busyNow = busy(), no = blocked(b), cut = !no && !!b.cb;
+  const c = chat(), close = () => { ui.who = ''; ui.more = null; ui.opt = ui.cf = false; draw() }, busyNow = busy(), no = blocked(b), cut = !no && !!b.cb;
   if (ui.opt) return win('chat', b.show, { main: [el('div', { class: 'hd' }, ib('Quay lại', I.back, () => { ui.opt = false; draw() }), el('h2', {}, el('span', {}, b.show))), el('div', { class: 'sc', style: 'background:' + P().side }, options(b, L))] }, close);
   const ta = el('textarea', { 'data-f': 'msg', 'aria-label': 'Nhập tin nhắn', placeholder: 'Enter a message', value: ui.draft[b.k] || '', oninput: () => { ui.draft[b.k] = ta.value; gb.className = 'go' + (ta.value.trim() && !busy() ? '' : ' off') }, onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && (D.ent !== 'ctrl' || e.ctrlKey || e.metaKey)) { e.preventDefault(); go() } } });
   const go = async (run = true) => { const v = ta.value.trim(); if (!v) return; ui.draft[b.k] = ''; ta.value = ''; if (!await send(b.as || b.n, v, run)) { if (!box()?.value.includes(v)) ui.draft[b.k] = v } draw() };
@@ -507,7 +507,11 @@ function chatWin(b, L) {
   /* số chưa đọc cạnh tin của mình: chat riêng là 1, nhóm thì trừ dần theo người đã lên tiếng */
   const left = (m, i) => m.rd ? 0 : b.g ? Math.max(0, ppl - 1 - new Set(M.slice(i + 1).filter(x => !x.me).map(x => x.by)).size) : i > lastIn ? 1 : 0;
   let g = null, by = null, d = '';
+  /* chat dài mà vẽ hết một lượt là máy đơ: hiện 100 tin cuối, bấm mới xem thêm; đang tìm thì chỉ lấy tin khớp */
+  const max = ui.more?.k === b.k ? ui.more.n : 100, from = q ? 0 : Math.max(0, M.length - max), hit = q ? M.filter(m => norm(m.t).includes(q)).slice(-max) : null;
+  if (from) ms.append(el('button', { class: 'p', style: 'align-self:center;margin:6px auto;display:block', onclick: () => { ui.more = { k: b.k, n: max + 100 }; draw() } }, 'Xem tin cũ hơn (' + from + ')'));
   M.forEach((m, i) => {
+    if (i < from || hit && !hit.includes(m)) return;
     if (m.d && m.d !== d) { d = m.d; g = null; by = null; ms.append(el('div', { class: 'dt' }, svg(J.cal, 16), long(d))) }
     if (m.sys) { g = null; by = null; ms.append(el('div', { class: 'sys' }, m.t)); return }
     if (m.me && /^(🚫 Đã chặn|✅ Đã bỏ chặn)$/u.test(m.t)) { g = null; by = null; ms.append(el('div', { class: 'dt' }, m.t + ' ' + b.show)); return }
@@ -756,7 +760,7 @@ const tick = () => {
   /* đang gọi mà bị chặn thì cuộc gọi tắt luôn */
   if (c.call && inbox().some(b => b.cb && chatKey(b) === c.call.key)) { delete c.call; save(); draw() }
   callUI();
-  if (ch || now !== was) { was = now; draw() }
+  if ((ch || now !== was) && !sweeping) { was = now; draw() }
   tidy(); extras(); side();
   say();
 };
